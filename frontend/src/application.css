@@ -117,12 +117,29 @@ h1 {
   gap: 20px;
 }
 
-.feature-card {
-  min-height: 390px;
+.home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 72px);
 }
 
-.side-card {
-  align-self: start;
+.home-copy {
+  max-width: 640px;
+}
+
+.home-cta {
+  margin-top: 28px;
+}
+
+.home-note {
+  margin-top: 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.home-preview-card {
+  min-height: 340px;
 }
 
 .step-list {
@@ -157,35 +174,11 @@ h1 {
   font-weight: 600;
 }
 
-.step p,
-.availability-note p {
+.step p {
   margin: 0;
   color: var(--muted-foreground);
   font-size: 13px;
   line-height: 1.55;
-}
-
-.availability-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 22px;
-}
-
-.availability-icon {
-  display: grid;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--secondary);
-  color: var(--secondary-foreground);
-  font-size: 12px;
-}
-
-.full-width {
-  width: 100%;
 }
 
 .owner-intro {
@@ -204,6 +197,33 @@ h1 {
 
 .owner-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.placeholder-page {
+  padding-top: clamp(24px, 7vh, 72px);
+}
+
+.placeholder-card {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.placeholder-note {
+  margin: 0 0 20px;
+  border-radius: var(--radius);
+  background: var(--muted);
+  padding: 14px 16px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.not-found-page {
+  padding-top: clamp(24px, 7vh, 72px);
+}
+
+.not-found-page .intro-copy {
+  margin-bottom: 24px;
 }
 
 .card-heading {
@@ -248,7 +268,11 @@ h1 {
     grid-template-columns: 1fr;
   }
 
-  .feature-card {
+  .home-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .home-preview-card {
     min-height: auto;
   }
 
