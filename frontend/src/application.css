@@ -1,0 +1,259 @@
+:root {
+  font-family: 'Inter Variable', sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+  padding: 0 clamp(20px, 6vw, 88px);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--foreground);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 18px;
+}
+
+.main-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+.status-dot-online {
+  background: #16a34a;
+}
+
+main {
+  width: min(1120px, calc(100% - 40px));
+  flex: 1;
+  margin: 0 auto;
+  padding: clamp(48px, 8vw, 100px) 0 72px;
+}
+
+.intro {
+  max-width: 690px;
+  margin-bottom: 42px;
+}
+
+.eyebrow,
+.card-eyebrow {
+  margin: 0 0 12px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+h1 {
+  max-width: 680px;
+  margin: 0;
+  font-size: clamp(38px, 6vw, 64px);
+  font-weight: 600;
+  letter-spacing: -0.065em;
+  line-height: 1.04;
+}
+
+.intro-copy {
+  max-width: 540px;
+  margin-top: 20px;
+  color: var(--muted-foreground);
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.8fr);
+  gap: 20px;
+}
+
+.feature-card {
+  min-height: 390px;
+}
+
+.side-card {
+  align-self: start;
+}
+
+.step-list {
+  display: grid;
+  gap: 22px;
+  padding-top: 4px;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.step-number {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.step strong {
+  display: block;
+  margin: 2px 0 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.step p,
+.availability-note p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.availability-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.availability-icon {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 12px;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.owner-intro {
+  margin-bottom: 32px;
+}
+
+.notice {
+  margin-bottom: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--muted);
+  padding: 14px 16px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.owner-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.empty-state {
+  margin: 0 0 18px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  border-top: 1px solid var(--border);
+  padding: 22px clamp(20px, 6vw, 88px);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    min-height: 68px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+  }
+
+  .main-nav {
+    order: 3;
+    width: 100%;
+  }
+
+  .content-grid,
+  .owner-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .feature-card {
+    min-height: auto;
+  }
+
+  .footer {
+    flex-direction: column;
+    gap: 6px;
+  }
+}

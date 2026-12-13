@@ -1,0 +1,44 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      FRONTEND_ORIGIN: http://localhost:5173
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend:/app
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-target:/app/target
+
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      - backend
+    environment:
+      VITE_API_URL: http://localhost:3000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+
+  api:
+    build:
+      context: ./api
+    profiles:
+      - tools
+    environment:
+      HOME: /tmp
+    volumes:
+      - ./api:/app
+      - api-node-modules:/app/node_modules
+
+volumes:
+  api-node-modules:
+  cargo-registry:
+  cargo-target:
+  frontend-node-modules:
