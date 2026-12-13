@@ -12,3 +12,17 @@
 - `make check` builds the services, runs Rust and frontend tests, then Rust formatting/Clippy, frontend ESLint/type checks, and TypeSpec validation.
 - Focused tests: `docker compose run --no-deps --rm backend cargo test health_endpoint_matches_openapi_contract`; `docker compose run --no-deps --rm frontend npm run test -- src/lib/api/health.test.ts`.
 - After changing `api/main.tsp`, run `make generate`. It emits OpenAPI first, then regenerates the TypeScript Fetch SDK with OpenAPI Generator in Docker; local Java is not required.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the canonical triage labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This is a single-context repo; use the root `GLOSSARY.md` and `docs/adr/` for domain terms and decisions. See `docs/agents/domain.md`.
