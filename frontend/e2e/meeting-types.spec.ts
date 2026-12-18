@@ -9,6 +9,7 @@ test('owner creates a meeting type and a guest can view it in the catalog', asyn
   await expect(
     page.getByText('Типов встреч пока нет. Создайте первый, чтобы он появился в каталоге гостя.'),
   ).toBeVisible();
+  await expect(page.getByText('Предстоящих встреч пока нет.')).toBeVisible();
 
   await page.getByLabel('Название').fill('Знакомство');
   await page.getByLabel('Описание').fill('Коротко познакомиться и обсудить запрос.');
@@ -42,6 +43,13 @@ test('owner creates a meeting type and a guest can view it in the catalog', asyn
   await page.getByRole('button', { name: 'Подтвердить встречу' }).click();
   await expect(page.getByRole('heading', { name: 'Встреча подтверждена' })).toBeVisible();
   await expect(page.getByText(/Вы записаны на .* в 09:00/)).toBeVisible();
+
+  await page.goto('/owner');
+  const upcomingMeetings = page.getByRole('list', { name: 'Предстоящие встречи' });
+  await expect(upcomingMeetings.getByText('Знакомство')).toBeVisible();
+  await expect(upcomingMeetings.getByText('Алексей Гость')).toBeVisible();
+  await expect(upcomingMeetings.getByText('guest@example.test')).toBeVisible();
+  await expect(upcomingMeetings.getByText(/в 09:00 \(МСК\)/)).toBeVisible();
 });
 
 test('guest sees a useful conflict message when their selected slot is taken', async ({

@@ -2,8 +2,8 @@
   import { onMount } from 'svelte';
   import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
-  import { meetingTypesApi } from '$lib/api/client';
-  import type { MeetingType } from '$lib/api/generated/src';
+  import { bookingsApi, meetingTypesApi } from '$lib/api/client';
+  import type { Booking, MeetingType } from '$lib/api/generated/src';
   import {
     Card,
     CardContent,
@@ -13,14 +13,18 @@
   } from '$lib/components/ui/card';
 
   let meetingTypes = $state<MeetingType[]>([]);
+  let upcomingBookings = $state<Booking[]>([]);
   let isLoading = $state(true);
+  let isLoadingBookings = $state(true);
   let name = $state('');
   let description = $state('');
   let durationMinutes = $state(30);
   let errorMessage = $state('');
+  let upcomingBookingsError = $state('');
 
   onMount(() => {
     void loadMeetingTypes();
+    void loadUpcomingBookings();
   });
 
   async function loadMeetingTypes() {
@@ -30,6 +34,17 @@
       errorMessage = 'Не удалось загрузить типы встреч. Попробуйте обновить страницу.';
     } finally {
       isLoading = false;
+    }
+  }
+
+  async function loadUpcomingBookings() {
+    try {
+      upcomingBookings = await bookingsApi.bookingsListUpcoming();
+    } catch {
+      upcomingBookingsError =
+        'Не удалось загрузить предстоящие встречи. Попробуйте обновить страницу.';
+    } finally {
+      isLoadingBookings = false;
     }
   }
 
@@ -52,6 +67,32 @@
     } catch {
       errorMessage = 'Не удалось создать тип встречи. Проверьте данные и попробуйте ещё раз.';
     }
+  }
+
+  function formatDate(date: Date) {
+    return new Intl.DateTimeFormat('ru-RU', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'Europe/Moscow',
+    }).format(date);
+  }
+
+  function dateKey(date: Date) {
+    return date.toISOString().slice(0, 10);
+  }
+
+  function bookingCountLabel(count: number) {
+    const lastTwoDigits = count % 100;
+    const lastDigit = count % 10;
+
+    if (lastTwoDigits < 11 || lastTwoDigits > 14) {
+      if (lastDigit === 1) return `${count} запись`;
+      if (lastDigit >= 2 && lastDigit <= 4) return `${count} записи`;
+    }
+
+    return `${count} записей`;
   }
 </script>
 
@@ -133,12 +174,36 @@
           <p class="card-eyebrow">РАСПИСАНИЕ</p>
           <CardTitle>Предстоящие встречи</CardTitle>
         </div>
-        <Badge variant="outline">0 записей</Badge>
+        <Badge variant="outline">
+          {isLoadingBookings ? 'Загрузка…' : bookingCountLabel(upcomingBookings.length)}
+        </Badge>
       </div>
       <CardDescription>Все будущие записи в одном хронологическом списке.</CardDescription>
     </CardHeader>
     <CardContent>
-      <p class="empty-state">Новые записи будут отображаться здесь.</p>
+      {#if isLoadingBookings}
+        <p class="empty-state" role="status">Загружаем предстоящие встречи…</p>
+      {:else if upcomingBookingsError}
+        <p class="form-error" role="alert">{upcomingBookingsError}</p>
+      {:else if upcomingBookings.length === 0}
+        <p class="empty-state" role="status">Предстоящих встреч пока нет.</p>
+      {:else}
+        <p class="empty-state">Время указано по Москве (Europe/Moscow).</p>
+        <ul class="meeting-type-list" aria-label="Предстоящие встречи">
+          {#each upcomingBookings as booking (booking.id)}
+            <li class="meeting-type-item">
+              <h3>{booking.meetingTypeName}</h3>
+              <p>
+                <time datetime={`${dateKey(booking.date)}T${booking.startTime}`}>
+                  {formatDate(booking.date)} в {booking.startTime} (МСК)
+                </time>
+              </p>
+              <p>{booking.guestName}</p>
+              <p>{booking.guestEmail}</p>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </CardContent>
   </Card>
 </section>

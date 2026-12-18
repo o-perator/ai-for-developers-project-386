@@ -51,6 +51,7 @@ All URIs are relative to *http://localhost:3000*
 | Class | Method | HTTP request | Description
 | ----- | ------ | ------------ | -------------
 *BookingsApi* | [**bookingsCreate**](docs/BookingsApi.md#bookingscreate) | **POST** /api/bookings | Books a free slot for a guest
+*BookingsApi* | [**bookingsListUpcoming**](docs/BookingsApi.md#bookingslistupcoming) | **GET** /api/bookings | Lists upcoming bookings for the calendar owner
 *DefaultApi* | [**health**](docs/DefaultApi.md#health) | **GET** /api/health | Checks API availability
 *MeetingTypesApi* | [**meetingTypesAvailability**](docs/MeetingTypesApi.md#meetingtypesavailability) | **GET** /api/meeting-types/{meetingTypeId}/availability | Lists available meeting times in the next 14 calendar dates
 *MeetingTypesApi* | [**meetingTypesCreate**](docs/MeetingTypesApi.md#meetingtypescreate) | **POST** /api/meeting-types | Creates a meeting type

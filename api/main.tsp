@@ -33,6 +33,10 @@ interface MeetingTypes {
 @route("/api/bookings")
 @tag("Bookings")
 interface Bookings {
+  @get
+  @summary("Lists upcoming bookings for the calendar owner")
+  listUpcoming(): Booking[];
+
   @post
   @summary("Books a free slot for a guest")
   create(

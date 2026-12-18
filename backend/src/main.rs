@@ -1,10 +1,10 @@
 use axum::{
     extract::{Path, State},
     http::{header, HeaderValue, Method},
-    routing::{get, post},
+    routing::get,
     Json, Router,
 };
-use chrono::{Datelike, Days, NaiveDate, Utc};
+use chrono::{Datelike, Days, NaiveDate, Timelike, Utc};
 use chrono_tz::Europe::Moscow;
 use serde::{Deserialize, Serialize};
 use std::sync::{
@@ -351,6 +351,29 @@ async fn create_booking(
     Ok((StatusCode::CREATED, Json(booking)))
 }
 
+async fn list_upcoming_bookings(State(calendar): State<Calendar>) -> Json<Vec<Booking>> {
+    let now = Utc::now().with_timezone(&Moscow);
+    let today = now.date_naive().format("%Y-%m-%d").to_string();
+    let current_second = now.time().num_seconds_from_midnight();
+    let mut bookings: Vec<_> = calendar
+        .read()
+        .expect("calendar lock should not be poisoned")
+        .bookings
+        .iter()
+        .filter(|booking| {
+            booking.date > today
+                || (booking.date == today && booking.start_minutes * 60 > current_second)
+        })
+        .cloned()
+        .collect();
+    bookings.sort_by(|left, right| {
+        left.date
+            .cmp(&right.date)
+            .then_with(|| left.start_minutes.cmp(&right.start_minutes))
+    });
+    Json(bookings)
+}
+
 fn app() -> Router {
     let frontend_origin =
         std::env::var("FRONTEND_ORIGIN").unwrap_or_else(|_| "http://localhost:5173".to_owned());
@@ -373,7 +396,10 @@ fn app() -> Router {
             "/api/meeting-types/{meeting_type_id}/availability",
             get(meeting_type_availability),
         )
-        .route("/api/bookings", post(create_booking))
+        .route(
+            "/api/bookings",
+            get(list_upcoming_bookings).post(create_booking),
+        )
         .with_state(Arc::new(RwLock::new(CalendarData::default())))
         .layer(cors)
 }
@@ -1002,5 +1028,110 @@ mod tests {
             .expect("availability should contain dates")
             .iter()
             .all(|day| day["availableTimes"] == serde_json::json!([])));
+    }
+
+    #[tokio::test]
+    async fn owner_can_list_upcoming_bookings_from_all_types_in_chronological_order() {
+        let router = app();
+        let later_type = create_type(&router, "Later meeting", 30).await;
+        let earlier_type = create_type(&router, "Earlier meeting", 30).await;
+        let date = next_weekday();
+        let later_date = (1..=7)
+            .map(|offset| {
+                NaiveDate::parse_from_str(&date, "%Y-%m-%d")
+                    .expect("the selected date should be valid")
+                    .checked_add_days(Days::new(offset))
+                    .expect("the later date should be valid")
+            })
+            .find(|candidate| {
+                !matches!(
+                    candidate.weekday(),
+                    chrono::Weekday::Sat | chrono::Weekday::Sun
+                )
+            })
+            .expect("a later weekday should occur within seven days")
+            .format("%Y-%m-%d")
+            .to_string();
+
+        assert_eq!(
+            book(&router, &later_type, &date, "11:00").await.status(),
+            StatusCode::CREATED
+        );
+        assert_eq!(
+            book(&router, &earlier_type, &date, "09:00").await.status(),
+            StatusCode::CREATED
+        );
+        assert_eq!(
+            book(&router, &earlier_type, &later_date, "09:00")
+                .await
+                .status(),
+            StatusCode::CREATED
+        );
+
+        let response = router
+            .oneshot(
+                Request::builder()
+                    .uri("/api/bookings")
+                    .body(Body::empty())
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request");
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let body = response
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let bookings: serde_json::Value =
+            serde_json::from_slice(&body).expect("bookings should be JSON");
+        assert_eq!(bookings.as_array().map(Vec::len), Some(3));
+        assert_eq!(bookings[0]["meetingTypeId"], earlier_type);
+        assert_eq!(bookings[0]["meetingTypeName"], "Earlier meeting");
+        assert_eq!(bookings[0]["date"], date);
+        assert_eq!(bookings[0]["startTime"], "09:00");
+        assert_eq!(bookings[0]["endTime"], "09:30");
+        assert_eq!(bookings[0]["guestName"], "Ada Lovelace");
+        assert_eq!(bookings[0]["guestEmail"], "ada@example.test");
+        assert_eq!(bookings[1]["meetingTypeId"], later_type);
+        assert_eq!(bookings[1]["meetingTypeName"], "Later meeting");
+        assert_eq!(bookings[1]["date"], date);
+        assert_eq!(bookings[1]["startTime"], "11:00");
+        assert_eq!(bookings[1]["endTime"], "11:30");
+        assert_eq!(bookings[1]["guestName"], "Ada Lovelace");
+        assert_eq!(bookings[1]["guestEmail"], "ada@example.test");
+        assert_eq!(bookings[2]["meetingTypeId"], earlier_type);
+        assert_eq!(bookings[2]["meetingTypeName"], "Earlier meeting");
+        assert_eq!(bookings[2]["date"], later_date);
+        assert_eq!(bookings[2]["startTime"], "09:00");
+        assert_eq!(bookings[2]["endTime"], "09:30");
+        assert_eq!(bookings[2]["guestName"], "Ada Lovelace");
+        assert_eq!(bookings[2]["guestEmail"], "ada@example.test");
+    }
+
+    #[tokio::test]
+    async fn owner_sees_an_empty_list_when_there_are_no_upcoming_bookings() {
+        let response = app()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/bookings")
+                    .body(Body::empty())
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request");
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let bookings: serde_json::Value =
+            serde_json::from_slice(&body).expect("bookings should be JSON");
+        assert_eq!(bookings, serde_json::json!([]));
     }
 }

@@ -76,4 +76,33 @@ export class BookingsApi extends runtime.BaseAPI {
         return await response.value();
     }
 
+    /**
+     * Lists upcoming bookings for the calendar owner
+     */
+    async bookingsListUpcomingRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<Booking>>> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/bookings`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(BookingFromJSON));
+    }
+
+    /**
+     * Lists upcoming bookings for the calendar owner
+     */
+    async bookingsListUpcoming(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<Booking>> {
+        const response = await this.bookingsListUpcomingRaw(initOverrides);
+        return await response.value();
+    }
+
 }
