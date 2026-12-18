@@ -58,6 +58,31 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMeetingTypeRequest'
+  /api/meeting-types/{meetingTypeId}/availability:
+    get:
+      operationId: MeetingTypes_availability
+      summary: Lists available meeting times in the next 14 calendar dates
+      parameters:
+        - name: meetingTypeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailabilityResponse'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - Meeting types
 components:
   schemas:
     ApiError:
@@ -67,6 +92,36 @@ components:
       properties:
         message:
           type: string
+    AvailabilityDay:
+      type: object
+      required:
+        - date
+        - availableTimes
+      properties:
+        date:
+          type: string
+          format: date
+        availableTimes:
+          type: array
+          items:
+            type: string
+    AvailabilityResponse:
+      type: object
+      required:
+        - meetingTypeId
+        - timezone
+        - days
+      properties:
+        meetingTypeId:
+          type: string
+        timezone:
+          type: string
+          enum:
+            - Europe/Moscow
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityDay'
     CreateMeetingTypeRequest:
       type: object
       required:

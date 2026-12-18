@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { meetingTypesApi } from '$lib/api/client';
-  import type { MeetingType } from '$lib/api/generated/src';
+  import type { AvailabilityResponse, MeetingType } from '$lib/api/generated/src';
+  import { Button } from '$lib/components/ui/button';
   import {
     Card,
     CardDescription,
@@ -12,6 +13,19 @@
   let meetingTypes = $state<MeetingType[]>([]);
   let isLoading = $state(true);
   let errorMessage = $state('');
+  let availability = $state<AvailabilityResponse | null>(null);
+  let isLoadingAvailability = $state(false);
+  let availabilityError = $state('');
+  let selectedMeetingTypeId = $state('');
+  let selectedDate = $state('');
+  let selectedTime = $state('');
+
+  const selectedDay = $derived(
+    availability?.days.find((day) => dateKey(day.date) === selectedDate),
+  );
+  const hasAvailableTimes = $derived(
+    availability?.days.some((day) => day.availableTimes.length > 0) ?? false,
+  );
 
   onMount(() => {
     void loadMeetingTypes();
@@ -26,13 +40,52 @@
       isLoading = false;
     }
   }
+
+  async function selectMeetingType(meetingType: MeetingType) {
+    selectedMeetingTypeId = meetingType.id;
+    selectedDate = '';
+    selectedTime = '';
+    availability = null;
+    availabilityError = '';
+    isLoadingAvailability = true;
+
+    try {
+      const result = await meetingTypesApi.meetingTypesAvailability({
+        meetingTypeId: meetingType.id,
+      });
+      if (selectedMeetingTypeId === meetingType.id) {
+        availability = result;
+      }
+    } catch {
+      if (selectedMeetingTypeId === meetingType.id) {
+        availabilityError = 'Не удалось загрузить доступное время. Попробуйте ещё раз.';
+      }
+    } finally {
+      if (selectedMeetingTypeId === meetingType.id) {
+        isLoadingAvailability = false;
+      }
+    }
+  }
+
+  function formatDate(date: string) {
+    return new Intl.DateTimeFormat('ru-RU', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'Europe/Moscow',
+    }).format(new Date(`${date}T12:00:00Z`));
+  }
+
+  function dateKey(date: Date) {
+    return date.toISOString().slice(0, 10);
+  }
 </script>
 
 <section class="booking-page">
   <div class="intro">
     <p class="eyebrow">КАТАЛОГ ДЛЯ ГОСТЕЙ</p>
-    <h1>Выберите тип встречи.</h1>
-    <p class="intro-copy">Посмотрите описание и длительность каждого формата.</p>
+    <h1>Выберите время встречи.</h1>
+    <p class="intro-copy">Сначала выберите тип встречи, затем дату и время по Москве.</p>
   </div>
 
   {#if isLoading}
@@ -56,9 +109,77 @@
             <p class="card-eyebrow">{meetingType.durationMinutes} МИНУТ</p>
             <CardTitle>{meetingType.name}</CardTitle>
             <CardDescription>{meetingType.description}</CardDescription>
+            <Button
+              aria-label={`Выбрать время для ${meetingType.name}`}
+              aria-pressed={selectedMeetingTypeId === meetingType.id}
+              onclick={() => void selectMeetingType(meetingType)}
+            >
+              Выбрать время
+            </Button>
           </CardHeader>
         </Card>
       {/each}
     </div>
+  {/if}
+
+  {#if selectedMeetingTypeId}
+    <section class="availability-panel" aria-live="polite">
+      {#if isLoadingAvailability}
+        <p class="empty-state" role="status">Загружаем доступное время…</p>
+      {:else if availabilityError}
+        <p class="form-error" role="alert">{availabilityError}</p>
+      {:else if availability && !hasAvailableTimes}
+        <Card class="availability-empty">
+          <CardHeader>
+            <CardTitle>Нет доступных слотов</CardTitle>
+            <CardDescription>
+              В ближайшие 14 дней нет времени, которое подходит для этой встречи.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      {:else if availability}
+        <h2>Выберите дату и время</h2>
+        <p class="availability-timezone">
+          Время указано по часовому поясу владельца — {availability.timezone}.
+        </p>
+
+        <div class="availability-dates" aria-label="Доступные даты">
+          {#each availability.days as day (day.date)}
+            <Button
+              variant={selectedDate === dateKey(day.date) ? 'default' : 'outline'}
+              disabled={day.availableTimes.length === 0}
+              aria-pressed={selectedDate === dateKey(day.date)}
+              aria-label={`${formatDate(dateKey(day.date))}, доступно ${day.availableTimes.length} слотов`}
+              onclick={() => {
+                selectedDate = dateKey(day.date);
+                selectedTime = '';
+              }}
+            >
+              {formatDate(dateKey(day.date))}
+            </Button>
+          {/each}
+        </div>
+
+        {#if selectedDay}
+          <div class="availability-times" aria-label="Доступное время">
+            {#each selectedDay.availableTimes as time (time)}
+              <Button
+                variant={selectedTime === time ? 'default' : 'outline'}
+                aria-pressed={selectedTime === time}
+                onclick={() => (selectedTime = time)}
+              >
+                {time}
+              </Button>
+            {/each}
+          </div>
+        {/if}
+
+        {#if selectedDate && selectedTime}
+          <p class="availability-selection" role="status">
+            Выбрано: {formatDate(selectedDate)} в {selectedTime} ({availability.timezone}).
+          </p>
+        {/if}
+      {/if}
+    </section>
   {/if}
 </section>

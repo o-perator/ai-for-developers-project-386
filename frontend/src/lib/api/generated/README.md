@@ -46,6 +46,7 @@ All URIs are relative to *http://localhost:3000*
 | Class | Method | HTTP request | Description
 | ----- | ------ | ------------ | -------------
 *DefaultApi* | [**health**](docs/DefaultApi.md#health) | **GET** /api/health | Checks API availability
+*MeetingTypesApi* | [**meetingTypesAvailability**](docs/MeetingTypesApi.md#meetingtypesavailability) | **GET** /api/meeting-types/{meetingTypeId}/availability | Lists available meeting times in the next 14 calendar dates
 *MeetingTypesApi* | [**meetingTypesCreate**](docs/MeetingTypesApi.md#meetingtypescreate) | **POST** /api/meeting-types | Creates a meeting type
 *MeetingTypesApi* | [**meetingTypesList**](docs/MeetingTypesApi.md#meetingtypeslist) | **GET** /api/meeting-types | Lists meeting types available to guests
 
@@ -53,6 +54,8 @@ All URIs are relative to *http://localhost:3000*
 ### Models
 
 - [ApiError](docs/ApiError.md)
+- [AvailabilityDay](docs/AvailabilityDay.md)
+- [AvailabilityResponse](docs/AvailabilityResponse.md)
 - [CreateMeetingTypeRequest](docs/CreateMeetingTypeRequest.md)
 - [HealthResponse](docs/HealthResponse.md)
 - [MeetingType](docs/MeetingType.md)

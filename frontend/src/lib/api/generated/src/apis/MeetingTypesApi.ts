@@ -16,17 +16,24 @@
 import * as runtime from '../runtime';
 import type {
   ApiError,
+  AvailabilityResponse,
   CreateMeetingTypeRequest,
   MeetingType,
 } from '../models/index';
 import {
     ApiErrorFromJSON,
     ApiErrorToJSON,
+    AvailabilityResponseFromJSON,
+    AvailabilityResponseToJSON,
     CreateMeetingTypeRequestFromJSON,
     CreateMeetingTypeRequestToJSON,
     MeetingTypeFromJSON,
     MeetingTypeToJSON,
 } from '../models/index';
+
+export interface MeetingTypesAvailabilityRequest {
+    meetingTypeId: string;
+}
 
 export interface MeetingTypesCreateRequest {
     createMeetingTypeRequest: CreateMeetingTypeRequest;
@@ -36,6 +43,43 @@ export interface MeetingTypesCreateRequest {
  * 
  */
 export class MeetingTypesApi extends runtime.BaseAPI {
+
+    /**
+     * Lists available meeting times in the next 14 calendar dates
+     */
+    async meetingTypesAvailabilityRaw(requestParameters: MeetingTypesAvailabilityRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<AvailabilityResponse>> {
+        if (requestParameters['meetingTypeId'] == null) {
+            throw new runtime.RequiredError(
+                'meetingTypeId',
+                'Required parameter "meetingTypeId" was null or undefined when calling meetingTypesAvailability().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/meeting-types/{meetingTypeId}/availability`;
+        urlPath = urlPath.replace(`{${"meetingTypeId"}}`, encodeURIComponent(String(requestParameters['meetingTypeId'])));
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => AvailabilityResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Lists available meeting times in the next 14 calendar dates
+     */
+    async meetingTypesAvailability(requestParameters: MeetingTypesAvailabilityRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AvailabilityResponse> {
+        const response = await this.meetingTypesAvailabilityRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
 
     /**
      * Creates a meeting type

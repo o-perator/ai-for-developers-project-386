@@ -23,6 +23,11 @@ interface MeetingTypes {
   @post
   @summary("Creates a meeting type")
   create(@body request: CreateMeetingTypeRequest): CreateMeetingTypeResponse | BadRequestResponse;
+
+  @get
+  @route("/{meetingTypeId}/availability")
+  @summary("Lists available meeting times in the next 14 calendar dates")
+  availability(@path meetingTypeId: string): AvailabilityResponse | NotFoundResponse;
 }
 
 model HealthResponse {
@@ -34,6 +39,17 @@ model MeetingType {
   name: string;
   description: string;
   durationMinutes: int32;
+}
+
+model AvailabilityResponse {
+  meetingTypeId: string;
+  timezone: "Europe/Moscow";
+  days: AvailabilityDay[];
+}
+
+model AvailabilityDay {
+  date: plainDate;
+  availableTimes: string[];
 }
 
 model CreateMeetingTypeRequest {
@@ -50,6 +66,11 @@ model CreateMeetingTypeResponse {
 
 model BadRequestResponse {
   @statusCode statusCode: 400;
+  @body body: ApiError;
+}
+
+model NotFoundResponse {
+  @statusCode statusCode: 404;
   @body body: ApiError;
 }
 

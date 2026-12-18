@@ -316,6 +316,42 @@ h1 {
   max-width: 640px;
 }
 
+.availability-panel {
+  display: grid;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.availability-panel h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.availability-timezone {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.availability-dates,
+.availability-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.availability-dates button {
+  text-transform: capitalize;
+}
+
+.availability-selection {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.availability-empty {
+  max-width: 640px;
+}
+
 .footer {
   display: flex;
   justify-content: space-between;

@@ -1,9 +1,11 @@
 use axum::{
-    extract::State,
+    extract::{Path, State},
     http::{header, HeaderValue, Method},
     routing::get,
     Json, Router,
 };
+use chrono::{Datelike, Days, Utc};
+use chrono_tz::Europe::Moscow;
 use serde::{Deserialize, Serialize};
 use std::sync::{
     atomic::{AtomicU64, Ordering},
@@ -38,6 +40,21 @@ struct CreateMeetingType {
 #[derive(Serialize)]
 struct ApiError {
     message: &'static str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AvailabilityResponse {
+    meeting_type_id: String,
+    timezone: &'static str,
+    days: Vec<AvailabilityDay>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AvailabilityDay {
+    date: String,
+    available_times: Vec<String>,
 }
 
 type MeetingTypes = Arc<RwLock<Vec<MeetingType>>>;
@@ -88,6 +105,54 @@ async fn create_meeting_type(
     Ok((axum::http::StatusCode::CREATED, Json(meeting_type)))
 }
 
+async fn meeting_type_availability(
+    State(meeting_types): State<MeetingTypes>,
+    Path(meeting_type_id): Path<String>,
+) -> Result<Json<AvailabilityResponse>, (axum::http::StatusCode, Json<ApiError>)> {
+    let meeting_type = meeting_types
+        .read()
+        .expect("meeting types lock should not be poisoned")
+        .iter()
+        .find(|meeting_type| meeting_type.id == meeting_type_id)
+        .cloned()
+        .ok_or((
+            axum::http::StatusCode::NOT_FOUND,
+            Json(ApiError {
+                message: "Meeting type not found.",
+            }),
+        ))?;
+
+    let today = Utc::now().with_timezone(&Moscow).date_naive();
+    let days = (1..=14)
+        .map(|offset| {
+            let date = today
+                .checked_add_days(Days::new(offset))
+                .expect("availability window dates should be valid");
+            let available_times =
+                if matches!(date.weekday(), chrono::Weekday::Sat | chrono::Weekday::Sun) {
+                    Vec::new()
+                } else {
+                    (9 * 60..18 * 60)
+                        .step_by(30)
+                        .filter(|start| *start + meeting_type.duration_minutes <= 18 * 60)
+                        .map(|start| format!("{:02}:{:02}", start / 60, start % 60))
+                        .collect()
+                };
+
+            AvailabilityDay {
+                date: date.format("%Y-%m-%d").to_string(),
+                available_times,
+            }
+        })
+        .collect();
+
+    Ok(Json(AvailabilityResponse {
+        meeting_type_id,
+        timezone: "Europe/Moscow",
+        days,
+    }))
+}
+
 fn app() -> Router {
     let frontend_origin =
         std::env::var("FRONTEND_ORIGIN").unwrap_or_else(|_| "http://localhost:5173".to_owned());
@@ -105,6 +170,10 @@ fn app() -> Router {
         .route(
             "/api/meeting-types",
             get(list_meeting_types).post(create_meeting_type),
+        )
+        .route(
+            "/api/meeting-types/{meeting_type_id}/availability",
+            get(meeting_type_availability),
         )
         .with_state(Arc::new(RwLock::new(Vec::new())))
         .layer(cors)
@@ -132,6 +201,8 @@ mod tests {
         body::Body,
         http::{header, Request, StatusCode},
     };
+    use chrono::{Datelike, Days, NaiveDate, Utc};
+    use chrono_tz::Europe::Moscow;
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
@@ -289,5 +360,188 @@ mod tests {
                 "message": "Name, description, and a positive duration are required."
             })
         );
+    }
+
+    #[tokio::test]
+    async fn availability_for_an_unknown_meeting_type_returns_the_contract_error() {
+        let response = app()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/meeting-types/unknown/availability")
+                    .body(Body::empty())
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request");
+
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        let body = response
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let error: serde_json::Value =
+            serde_json::from_slice(&body).expect("response should be valid JSON");
+        assert_eq!(
+            error,
+            serde_json::json!({ "message": "Meeting type not found." })
+        );
+    }
+
+    async fn availability_for_duration(
+        duration_minutes: u32,
+    ) -> (StatusCode, serde_json::Value, String) {
+        let router = app();
+        let created = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/meeting-types")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "name": "Планирование",
+                            "description": "Обсудить следующие шаги",
+                            "durationMinutes": duration_minutes
+                        })
+                        .to_string(),
+                    ))
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request");
+        let created_body = created
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let created_type: serde_json::Value =
+            serde_json::from_slice(&created_body).expect("response should be valid JSON");
+        let meeting_type_id = created_type["id"]
+            .as_str()
+            .expect("the server should generate a meeting type ID");
+        let meeting_type_id = meeting_type_id.to_owned();
+
+        let response = router
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/api/meeting-types/{meeting_type_id}/availability"))
+                    .body(Body::empty())
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request");
+        let status = response.status();
+        let body = response
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let payload = serde_json::from_slice(&body).expect("response should be valid JSON");
+
+        (status, payload, meeting_type_id)
+    }
+
+    #[tokio::test]
+    async fn availability_returns_the_next_14_moscow_dates_and_weekday_slots_on_the_half_hour() {
+        let (status, availability, meeting_type_id) = availability_for_duration(30).await;
+
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(availability["timezone"], "Europe/Moscow");
+        assert_eq!(availability["meetingTypeId"], meeting_type_id);
+        let days = availability["days"]
+            .as_array()
+            .expect("availability should contain calendar dates");
+        assert_eq!(days.len(), 14);
+
+        let tomorrow = Utc::now()
+            .with_timezone(&Moscow)
+            .date_naive()
+            .checked_add_days(Days::new(1))
+            .expect("tomorrow should be a valid date");
+        for (index, day) in days.iter().enumerate() {
+            let expected_date = tomorrow
+                .checked_add_days(Days::new(index as u64))
+                .expect("window date should be valid");
+            let actual_date = NaiveDate::parse_from_str(
+                day["date"].as_str().expect("date should be a string"),
+                "%Y-%m-%d",
+            )
+            .expect("date should use ISO format");
+            assert_eq!(actual_date, expected_date);
+
+            let slots = day["availableTimes"]
+                .as_array()
+                .expect("date should contain available times");
+            if matches!(
+                expected_date.weekday(),
+                chrono::Weekday::Sat | chrono::Weekday::Sun
+            ) {
+                assert!(slots.is_empty(), "weekends must not have slots");
+            } else {
+                let expected_slots: Vec<_> = (0..18)
+                    .flat_map(|hour| {
+                        [0, 30]
+                            .into_iter()
+                            .map(move |minute| format!("{hour:02}:{minute:02}"))
+                    })
+                    .filter(|time| time.as_str() >= "09:00" && time.as_str() <= "17:30")
+                    .collect();
+                let actual_slots: Vec<_> = slots
+                    .iter()
+                    .map(|slot| {
+                        slot.as_str()
+                            .expect("slot should be a local time string")
+                            .to_owned()
+                    })
+                    .collect();
+                assert_eq!(actual_slots, expected_slots);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn availability_only_includes_slots_that_finish_by_1800() {
+        let (status, availability, _) = availability_for_duration(45).await;
+
+        assert_eq!(status, StatusCode::OK);
+        for day in availability["days"]
+            .as_array()
+            .expect("availability should contain dates")
+        {
+            let slots = day["availableTimes"]
+                .as_array()
+                .expect("date should contain available times");
+            if !slots.is_empty() {
+                assert_eq!(slots.last().and_then(|slot| slot.as_str()), Some("17:00"));
+                assert!(!slots.iter().any(|slot| slot == "17:30"));
+            }
+        }
+
+        let (status, availability, _) = availability_for_duration(540).await;
+        assert_eq!(status, StatusCode::OK);
+        for day in availability["days"]
+            .as_array()
+            .expect("availability should contain dates")
+        {
+            let slots = day["availableTimes"]
+                .as_array()
+                .expect("date should contain available times");
+            if !slots.is_empty() {
+                assert_eq!(slots, &[serde_json::json!("09:00")]);
+            }
+        }
+
+        let (status, availability, _) = availability_for_duration(541).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(availability["days"]
+            .as_array()
+            .expect("availability should contain dates")
+            .iter()
+            .all(|day| day["availableTimes"] == serde_json::json!([])));
     }
 }

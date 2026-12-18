@@ -2,6 +2,8 @@
 .npmignore
 README.md
 docs/ApiError.md
+docs/AvailabilityDay.md
+docs/AvailabilityResponse.md
 docs/CreateMeetingTypeRequest.md
 docs/DefaultApi.md
 docs/HealthResponse.md
@@ -13,6 +15,8 @@ src/apis/MeetingTypesApi.ts
 src/apis/index.ts
 src/index.ts
 src/models/ApiError.ts
+src/models/AvailabilityDay.ts
+src/models/AvailabilityResponse.ts
 src/models/CreateMeetingTypeRequest.ts
 src/models/HealthResponse.ts
 src/models/MeetingType.ts
