@@ -52,6 +52,48 @@ test('owner creates a meeting type and a guest can view it in the catalog', asyn
   await expect(upcomingMeetings.getByText(/в 09:00 \(МСК\)/)).toBeVisible();
 });
 
+test('owner deletes a meeting type without removing its upcoming booking', async ({ page }) => {
+  await page.goto('/owner');
+  await page.getByLabel('Название').fill('Тип для удаления');
+  await page.getByLabel('Описание').fill('Проверить сохранение уже созданной встречи.');
+  await page.getByLabel('Длительность (минуты)').fill('30');
+  await page.getByRole('button', { name: 'Создать тип встречи' }).click();
+  await expect(page.getByRole('heading', { name: 'Тип для удаления' })).toBeVisible();
+
+  await page.goto('/booking');
+  await page.getByRole('button', { name: 'Выбрать время для Тип для удаления' }).click();
+  const firstAvailableDate = page
+    .getByRole('button', { name: /доступно [1-9]\d* слотов/ })
+    .first();
+  await firstAvailableDate.click();
+  const firstAvailableTime = page.getByRole('button', { name: /^\d{2}:\d{2}$/ }).first();
+  const selectedTime = (await firstAvailableTime.innerText()).trim();
+  await firstAvailableTime.click();
+  await page.getByLabel('Ваше имя').fill('Гость после удаления');
+  await page.getByLabel('Email').fill('deleted-type-guest@example.test');
+  await page.getByRole('button', { name: 'Подтвердить встречу' }).click();
+  await expect(page.getByRole('heading', { name: 'Встреча подтверждена' })).toBeVisible();
+
+  await page.goto('/owner');
+  const meetingType = page
+    .getByRole('list', { name: 'Созданные типы встреч' })
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: 'Тип для удаления' }) });
+  await meetingType.getByRole('button', { name: 'Удалить тип встречи' }).click();
+  await expect(meetingType).toHaveCount(0);
+
+  await page.goto('/booking');
+  await expect(page.getByRole('heading', { name: 'Тип для удаления' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Тип для удаления/ })).toHaveCount(0);
+
+  await page.goto('/owner');
+  const upcomingMeetings = page.getByRole('list', { name: 'Предстоящие встречи' });
+  await expect(upcomingMeetings.getByText('Тип для удаления')).toBeVisible();
+  await expect(upcomingMeetings.getByText('Гость после удаления')).toBeVisible();
+  await expect(upcomingMeetings.getByText('deleted-type-guest@example.test')).toBeVisible();
+  await expect(upcomingMeetings.getByText(`в ${selectedTime} (МСК)`)).toBeVisible();
+});
+
 test('guest sees a useful conflict message when their selected slot is taken', async ({
   page,
 }) => {

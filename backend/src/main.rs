@@ -1,7 +1,7 @@
 use axum::{
     extract::{Path, State},
     http::{header, HeaderValue, Method},
-    routing::get,
+    routing::{delete, get},
     Json, Router,
 };
 use chrono::{Datelike, Days, NaiveDate, Timelike, Utc};
@@ -139,6 +139,30 @@ async fn create_meeting_type(
         .push(meeting_type.clone());
 
     Ok((axum::http::StatusCode::CREATED, Json(meeting_type)))
+}
+
+async fn delete_meeting_type(
+    State(calendar): State<Calendar>,
+    Path(meeting_type_id): Path<String>,
+) -> Result<axum::http::StatusCode, (axum::http::StatusCode, Json<ApiError>)> {
+    let mut calendar_data = calendar
+        .write()
+        .expect("meeting types lock should not be poisoned");
+    let Some(index) = calendar_data
+        .meeting_types
+        .iter()
+        .position(|meeting_type| meeting_type.id == meeting_type_id)
+    else {
+        return Err((
+            axum::http::StatusCode::NOT_FOUND,
+            Json(ApiError {
+                message: "Meeting type not found.",
+            }),
+        ));
+    };
+
+    calendar_data.meeting_types.remove(index);
+    Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
 async fn meeting_type_availability(
@@ -383,7 +407,7 @@ fn app() -> Router {
 
     let cors = CorsLayer::new()
         .allow_origin(allowed_origin)
-        .allow_methods([Method::GET, Method::POST])
+        .allow_methods([Method::GET, Method::POST, Method::DELETE])
         .allow_headers([header::CONTENT_TYPE]);
 
     Router::new()
@@ -391,6 +415,10 @@ fn app() -> Router {
         .route(
             "/api/meeting-types",
             get(list_meeting_types).post(create_meeting_type),
+        )
+        .route(
+            "/api/meeting-types/{meeting_type_id}",
+            delete(delete_meeting_type),
         )
         .route(
             "/api/meeting-types/{meeting_type_id}/availability",
@@ -505,6 +533,20 @@ mod tests {
                         })
                         .to_string(),
                     ))
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request")
+    }
+
+    async fn delete_type(router: &Router, meeting_type_id: &str) -> Response {
+        router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri(format!("/api/meeting-types/{meeting_type_id}"))
+                    .body(Body::empty())
                     .expect("request should be valid"),
             )
             .await
@@ -807,6 +849,110 @@ mod tests {
         let catalog: serde_json::Value =
             serde_json::from_slice(&body).expect("response should be valid JSON");
         assert_eq!(catalog, serde_json::json!([]));
+    }
+
+    #[tokio::test]
+    async fn owner_can_delete_a_meeting_type_without_bookings() {
+        let router = app();
+        let meeting_type_id = create_type(&router, "Удаляемая встреча", 30).await;
+
+        let response = delete_type(&router, &meeting_type_id).await;
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert!(response
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes()
+            .is_empty());
+
+        let catalog = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/meeting-types")
+                    .body(Body::empty())
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request");
+        let body = catalog
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&body).expect("catalog should be JSON"),
+            serde_json::json!([])
+        );
+
+        assert_eq!(
+            router
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(format!("/api/meeting-types/{meeting_type_id}/availability"))
+                        .body(Body::empty())
+                        .expect("request should be valid"),
+                )
+                .await
+                .expect("router should handle the request")
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            book(&router, &meeting_type_id, &next_weekday(), "09:00")
+                .await
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    #[tokio::test]
+    async fn deleting_a_meeting_type_preserves_existing_upcoming_bookings() {
+        let router = app();
+        let meeting_type_id = create_type(&router, "Сохранённая встреча", 30).await;
+        let date = next_weekday();
+        assert_eq!(
+            book(&router, &meeting_type_id, &date, "09:00")
+                .await
+                .status(),
+            StatusCode::CREATED
+        );
+
+        assert_eq!(
+            delete_type(&router, &meeting_type_id).await.status(),
+            StatusCode::NO_CONTENT
+        );
+
+        let response = router
+            .oneshot(
+                Request::builder()
+                    .uri("/api/bookings")
+                    .body(Body::empty())
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request");
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let bookings: serde_json::Value =
+            serde_json::from_slice(&body).expect("bookings should be JSON");
+        assert_eq!(bookings.as_array().map(Vec::len), Some(1));
+        assert!(!bookings[0]["id"].as_str().unwrap_or_default().is_empty());
+        assert_eq!(bookings[0]["meetingTypeId"], meeting_type_id);
+        assert_eq!(bookings[0]["meetingTypeName"], "Сохранённая встреча");
+        assert_eq!(bookings[0]["date"], date);
+        assert_eq!(bookings[0]["startTime"], "09:00");
+        assert_eq!(bookings[0]["endTime"], "09:30");
+        assert_eq!(bookings[0]["guestName"], "Ada Lovelace");
+        assert_eq!(bookings[0]["guestEmail"], "ada@example.test");
     }
 
     #[tokio::test]

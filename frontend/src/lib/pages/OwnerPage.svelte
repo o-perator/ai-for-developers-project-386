@@ -21,6 +21,7 @@
   let durationMinutes = $state(30);
   let errorMessage = $state('');
   let upcomingBookingsError = $state('');
+  let deletingMeetingTypeId = $state('');
 
   onMount(() => {
     void loadMeetingTypes();
@@ -66,6 +67,20 @@
       durationMinutes = 30;
     } catch {
       errorMessage = 'Не удалось создать тип встречи. Проверьте данные и попробуйте ещё раз.';
+    }
+  }
+
+  async function deleteMeetingType(meetingType: MeetingType) {
+    errorMessage = '';
+    deletingMeetingTypeId = meetingType.id;
+
+    try {
+      await meetingTypesApi.meetingTypesDelete({ meetingTypeId: meetingType.id });
+      meetingTypes = meetingTypes.filter((item) => item.id !== meetingType.id);
+    } catch {
+      errorMessage = 'Не удалось удалить тип встречи. Попробуйте ещё раз.';
+    } finally {
+      deletingMeetingTypeId = '';
     }
   }
 
@@ -134,6 +149,15 @@
               <h3>{meetingType.name}</h3>
               <p>{meetingType.description}</p>
               <span>{meetingType.durationMinutes} мин.</span>
+              <Button
+                variant="destructive"
+                size="sm"
+                aria-label="Удалить тип встречи"
+                disabled={deletingMeetingTypeId === meetingType.id}
+                onclick={() => void deleteMeetingType(meetingType)}
+              >
+                {deletingMeetingTypeId === meetingType.id ? 'Удаляем…' : 'Удалить тип встречи'}
+              </Button>
             </li>
           {/each}
         </ul>

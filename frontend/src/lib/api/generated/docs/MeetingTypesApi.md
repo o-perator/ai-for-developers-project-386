@@ -6,6 +6,7 @@ All URIs are relative to *http://localhost:3000*
 |------------- | ------------- | -------------|
 | [**meetingTypesAvailability**](MeetingTypesApi.md#meetingtypesavailability) | **GET** /api/meeting-types/{meetingTypeId}/availability | Lists available meeting times in the next 14 calendar dates |
 | [**meetingTypesCreate**](MeetingTypesApi.md#meetingtypescreate) | **POST** /api/meeting-types | Creates a meeting type |
+| [**meetingTypesDelete**](MeetingTypesApi.md#meetingtypesdelete) | **DELETE** /api/meeting-types/{meetingTypeId} | Deletes a meeting type while preserving existing bookings |
 | [**meetingTypesList**](MeetingTypesApi.md#meetingtypeslist) | **GET** /api/meeting-types | Lists meeting types available to guests |
 
 
@@ -138,6 +139,72 @@ No authorization required
 |-------------|-------------|------------------|
 | **201** | The request has succeeded and a new resource has been created as a result. |  -  |
 | **400** | The server could not understand the request due to invalid syntax. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## meetingTypesDelete
+
+> meetingTypesDelete(meetingTypeId)
+
+Deletes a meeting type while preserving existing bookings
+
+### Example
+
+```ts
+import {
+  Configuration,
+  MeetingTypesApi,
+} from 'calendar-api';
+import type { MeetingTypesDeleteRequest } from 'calendar-api';
+
+async function example() {
+  console.log("🚀 Testing calendar-api SDK...");
+  const api = new MeetingTypesApi();
+
+  const body = {
+    // string
+    meetingTypeId: meetingTypeId_example,
+  } satisfies MeetingTypesDeleteRequest;
+
+  try {
+    const data = await api.meetingTypesDelete(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **meetingTypeId** | `string` |  | [Defaults to `undefined`] |
+
+### Return type
+
+`void` (Empty response body)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **204** | There is no content to send for this request, but the headers may be useful.  |  -  |
+| **404** | The server cannot find the requested resource. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 

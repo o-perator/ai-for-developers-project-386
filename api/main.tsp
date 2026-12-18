@@ -24,6 +24,11 @@ interface MeetingTypes {
   @summary("Creates a meeting type")
   create(@body request: CreateMeetingTypeRequest): CreateMeetingTypeResponse | BadRequestResponse;
 
+  @delete
+  @route("/{meetingTypeId}")
+  @summary("Deletes a meeting type while preserving existing bookings")
+  delete(@path meetingTypeId: string): DeleteMeetingTypeResponse | NotFoundResponse;
+
   @get
   @route("/{meetingTypeId}/availability")
   @summary("Lists available meeting times in the next 14 calendar dates")
@@ -76,6 +81,10 @@ model CreateMeetingTypeRequest {
 model CreateMeetingTypeResponse {
   @statusCode statusCode: 201;
   @body body: MeetingType;
+}
+
+model DeleteMeetingTypeResponse {
+  @statusCode statusCode: 204;
 }
 
 model BadRequestResponse {

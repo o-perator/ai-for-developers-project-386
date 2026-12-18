@@ -112,6 +112,27 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMeetingTypeRequest'
+  /api/meeting-types/{meetingTypeId}:
+    delete:
+      operationId: MeetingTypes_delete
+      summary: Deletes a meeting type while preserving existing bookings
+      parameters:
+        - name: meetingTypeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - Meeting types
   /api/meeting-types/{meetingTypeId}/availability:
     get:
       operationId: MeetingTypes_availability

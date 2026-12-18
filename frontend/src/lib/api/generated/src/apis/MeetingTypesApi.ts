@@ -39,6 +39,10 @@ export interface MeetingTypesCreateRequest {
     createMeetingTypeRequest: CreateMeetingTypeRequest;
 }
 
+export interface MeetingTypesDeleteRequest {
+    meetingTypeId: string;
+}
+
 /**
  * 
  */
@@ -118,6 +122,42 @@ export class MeetingTypesApi extends runtime.BaseAPI {
     async meetingTypesCreate(requestParameters: MeetingTypesCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MeetingType> {
         const response = await this.meetingTypesCreateRaw(requestParameters, initOverrides);
         return await response.value();
+    }
+
+    /**
+     * Deletes a meeting type while preserving existing bookings
+     */
+    async meetingTypesDeleteRaw(requestParameters: MeetingTypesDeleteRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['meetingTypeId'] == null) {
+            throw new runtime.RequiredError(
+                'meetingTypeId',
+                'Required parameter "meetingTypeId" was null or undefined when calling meetingTypesDelete().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/meeting-types/{meetingTypeId}`;
+        urlPath = urlPath.replace(`{${"meetingTypeId"}}`, encodeURIComponent(String(requestParameters['meetingTypeId'])));
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Deletes a meeting type while preserving existing bookings
+     */
+    async meetingTypesDelete(requestParameters: MeetingTypesDeleteRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.meetingTypesDeleteRaw(requestParameters, initOverrides);
     }
 
     /**

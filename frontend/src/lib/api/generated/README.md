@@ -55,6 +55,7 @@ All URIs are relative to *http://localhost:3000*
 *DefaultApi* | [**health**](docs/DefaultApi.md#health) | **GET** /api/health | Checks API availability
 *MeetingTypesApi* | [**meetingTypesAvailability**](docs/MeetingTypesApi.md#meetingtypesavailability) | **GET** /api/meeting-types/{meetingTypeId}/availability | Lists available meeting times in the next 14 calendar dates
 *MeetingTypesApi* | [**meetingTypesCreate**](docs/MeetingTypesApi.md#meetingtypescreate) | **POST** /api/meeting-types | Creates a meeting type
+*MeetingTypesApi* | [**meetingTypesDelete**](docs/MeetingTypesApi.md#meetingtypesdelete) | **DELETE** /api/meeting-types/{meetingTypeId} | Deletes a meeting type while preserving existing bookings
 *MeetingTypesApi* | [**meetingTypesList**](docs/MeetingTypesApi.md#meetingtypeslist) | **GET** /api/meeting-types | Lists meeting types available to guests
 
 
