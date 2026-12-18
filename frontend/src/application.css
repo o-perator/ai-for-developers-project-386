@@ -239,6 +239,83 @@ h1 {
   font-size: 13px;
 }
 
+.meeting-type-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+
+.meeting-type-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.meeting-type-form input,
+.meeting-type-form textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  padding: 10px 12px;
+  color: var(--foreground);
+  font: inherit;
+}
+
+.meeting-type-form textarea {
+  resize: vertical;
+}
+
+.form-error {
+  color: var(--destructive);
+  font-size: 13px;
+}
+
+.meeting-type-list,
+.meeting-type-catalog {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meeting-type-item {
+  border-bottom: 1px solid var(--border);
+  padding: 0 0 12px;
+}
+
+.meeting-type-item h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.meeting-type-item p {
+  margin: 0 0 6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.meeting-type-item span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.booking-page .intro {
+  margin-bottom: 32px;
+}
+
+.meeting-type-catalog {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.catalog-empty {
+  max-width: 640px;
+}
+
 .footer {
   display: flex;
   justify-content: space-between;

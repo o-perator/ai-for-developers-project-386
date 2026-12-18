@@ -1,4 +1,4 @@
-import { Configuration, DefaultApi } from '$lib/api/generated/src';
+import { Configuration, DefaultApi, MeetingTypesApi } from '$lib/api/generated/src';
 
 const configuredBasePath: unknown = import.meta.env.VITE_API_URL;
 const basePath =
@@ -6,4 +6,7 @@ const basePath =
     ? configuredBasePath
     : 'http://localhost:3000';
 
-export const api = new DefaultApi(new Configuration({ basePath }));
+const configuration = new Configuration({ basePath });
+
+export const api = new DefaultApi(configuration);
+export const meetingTypesApi = new MeetingTypesApi(configuration);

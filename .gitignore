@@ -4,3 +4,5 @@ node_modules/
 frontend/dist/
 api/tsp-output/
 .idea
+frontend/test-results/
+frontend/playwright-report/
