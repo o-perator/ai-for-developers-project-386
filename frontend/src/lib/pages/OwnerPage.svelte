@@ -4,6 +4,7 @@
   import { Button } from '$lib/components/ui/button';
   import { bookingsApi, meetingTypesApi } from '$lib/api/client';
   import type { Booking, MeetingType } from '$lib/api/generated/src';
+  import { dateKey } from '$lib/date-key';
   import {
     Card,
     CardContent,
@@ -92,10 +93,6 @@
       year: 'numeric',
       timeZone: 'Europe/Moscow',
     }).format(date);
-  }
-
-  function dateKey(date: Date) {
-    return date.toISOString().slice(0, 10);
   }
 
   function bookingCountLabel(count: number) {

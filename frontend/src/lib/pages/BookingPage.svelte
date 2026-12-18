@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { bookingsApi, meetingTypesApi } from '$lib/api/client';
   import { ResponseError, type AvailabilityResponse, type MeetingType } from '$lib/api/generated/src';
+  import { dateKey } from '$lib/date-key';
   import { Button } from '$lib/components/ui/button';
   import {
     Card,
@@ -124,9 +125,6 @@
     }).format(new Date(`${date}T12:00:00Z`));
   }
 
-  function dateKey(date: Date) {
-    return date.toISOString().slice(0, 10);
-  }
 </script>
 
 <section class="booking-page">
