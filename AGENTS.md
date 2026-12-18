@@ -26,3 +26,6 @@ Use the canonical triage labels `needs-triage`, `needs-info`, `ready-for-agent`,
 ### Domain docs
 
 This is a single-context repo; use the root `GLOSSARY.md` and `docs/adr/` for domain terms and decisions. See `docs/agents/domain.md`.
+
+### Commits
+Коммиты должны ссылаться на тикеты
