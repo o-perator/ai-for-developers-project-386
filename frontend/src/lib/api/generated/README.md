@@ -16,16 +16,21 @@ Next, try it out.
 ```ts
 import {
   Configuration,
-  DefaultApi,
+  BookingsApi,
 } from 'calendar-api';
-import type { HealthRequest } from 'calendar-api';
+import type { BookingsCreateRequest } from 'calendar-api';
 
 async function example() {
   console.log("🚀 Testing calendar-api SDK...");
-  const api = new DefaultApi();
+  const api = new BookingsApi();
+
+  const body = {
+    // CreateBookingRequest
+    createBookingRequest: ...,
+  } satisfies BookingsCreateRequest;
 
   try {
-    const data = await api.health();
+    const data = await api.bookingsCreate(body);
     console.log(data);
   } catch (error) {
     console.error(error);
@@ -45,6 +50,7 @@ All URIs are relative to *http://localhost:3000*
 
 | Class | Method | HTTP request | Description
 | ----- | ------ | ------------ | -------------
+*BookingsApi* | [**bookingsCreate**](docs/BookingsApi.md#bookingscreate) | **POST** /api/bookings | Books a free slot for a guest
 *DefaultApi* | [**health**](docs/DefaultApi.md#health) | **GET** /api/health | Checks API availability
 *MeetingTypesApi* | [**meetingTypesAvailability**](docs/MeetingTypesApi.md#meetingtypesavailability) | **GET** /api/meeting-types/{meetingTypeId}/availability | Lists available meeting times in the next 14 calendar dates
 *MeetingTypesApi* | [**meetingTypesCreate**](docs/MeetingTypesApi.md#meetingtypescreate) | **POST** /api/meeting-types | Creates a meeting type
@@ -56,6 +62,8 @@ All URIs are relative to *http://localhost:3000*
 - [ApiError](docs/ApiError.md)
 - [AvailabilityDay](docs/AvailabilityDay.md)
 - [AvailabilityResponse](docs/AvailabilityResponse.md)
+- [Booking](docs/Booking.md)
+- [CreateBookingRequest](docs/CreateBookingRequest.md)
 - [CreateMeetingTypeRequest](docs/CreateMeetingTypeRequest.md)
 - [HealthResponse](docs/HealthResponse.md)
 - [MeetingType](docs/MeetingType.md)

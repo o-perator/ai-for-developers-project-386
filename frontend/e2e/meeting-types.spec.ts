@@ -36,6 +36,52 @@ test('owner creates a meeting type and a guest can view it in the catalog', asyn
   await page.getByRole('button', { name: '09:00', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('09:00');
   await expect(page.getByRole('status')).toContainText('Europe/Moscow');
+
+  await page.getByLabel('Ваше имя').fill('Алексей Гость');
+  await page.getByLabel('Email').fill('guest@example.test');
+  await page.getByRole('button', { name: 'Подтвердить встречу' }).click();
+  await expect(page.getByRole('heading', { name: 'Встреча подтверждена' })).toBeVisible();
+  await expect(page.getByText(/Вы записаны на .* в 09:00/)).toBeVisible();
+});
+
+test('guest sees a useful conflict message when their selected slot is taken', async ({
+  page,
+}) => {
+  await page.goto('/owner');
+  await page.getByLabel('Название').fill('Проверка конфликта');
+  await page.getByLabel('Описание').fill('Проверить обновление занятых слотов.');
+  await page.getByLabel('Длительность (минуты)').fill('30');
+  await page.getByRole('button', { name: 'Создать тип встречи' }).click();
+  await expect(page.getByRole('heading', { name: 'Проверка конфликта' })).toBeVisible();
+
+  await page.goto('/booking');
+  await page.getByRole('button', { name: 'Выбрать время для Проверка конфликта' }).click();
+  const firstAvailableDate = page
+    .getByRole('button', { name: /доступно [1-9]\d* слотов/ })
+    .first();
+  await firstAvailableDate.click();
+  const selectedSlot = page.getByRole('button', { name: /^\d{2}:\d{2}$/ }).first();
+  const selectedTime = (await selectedSlot.innerText()).trim();
+  await selectedSlot.click();
+  await page.getByLabel('Ваше имя').fill('Гость');
+  await page.getByLabel('Email').fill('guest@example.test');
+
+  await page.route('**/api/bookings', async (route) => {
+    const requestBody = route.request().postData() ?? '';
+    await page.request
+      .post('http://127.0.0.1:3300/api/bookings', {
+        data: requestBody,
+        headers: { 'Content-Type': 'application/json' },
+      })
+      .then((response) => expect(response.status()).toBe(201));
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Подтвердить встречу' }).click();
+
+  await expect(page.getByRole('alert')).toContainText(
+    'Это время только что заняли. Доступность обновлена — выберите другой слот.',
+  );
+  await expect(page.getByRole('button', { name: selectedTime, exact: true })).toHaveCount(0);
 });
 
 test('guest sees an empty state when a meeting is longer than the workday', async ({ page }) => {

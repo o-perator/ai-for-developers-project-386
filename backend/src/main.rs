@@ -1,10 +1,10 @@
 use axum::{
     extract::{Path, State},
     http::{header, HeaderValue, Method},
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
-use chrono::{Datelike, Days, Utc};
+use chrono::{Datelike, Days, NaiveDate, Utc};
 use chrono_tz::Europe::Moscow;
 use serde::{Deserialize, Serialize};
 use std::sync::{
@@ -14,6 +14,7 @@ use std::sync::{
 use tower_http::cors::CorsLayer;
 
 static NEXT_MEETING_TYPE_ID: AtomicU64 = AtomicU64::new(1);
+static NEXT_BOOKING_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Serialize)]
 struct HealthResponse {
@@ -57,23 +58,57 @@ struct AvailabilityDay {
     available_times: Vec<String>,
 }
 
-type MeetingTypes = Arc<RwLock<Vec<MeetingType>>>;
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateBooking {
+    meeting_type_id: String,
+    date: String,
+    start_time: String,
+    guest_name: String,
+    guest_email: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Booking {
+    id: String,
+    meeting_type_id: String,
+    meeting_type_name: String,
+    date: String,
+    start_time: String,
+    end_time: String,
+    guest_name: String,
+    guest_email: String,
+    #[serde(skip)]
+    start_minutes: u32,
+    #[serde(skip)]
+    end_minutes: u32,
+}
+
+#[derive(Default)]
+struct CalendarData {
+    meeting_types: Vec<MeetingType>,
+    bookings: Vec<Booking>,
+}
+
+type Calendar = Arc<RwLock<CalendarData>>;
 
 async fn health() -> Json<HealthResponse> {
     Json(HealthResponse { status: "ok" })
 }
 
-async fn list_meeting_types(State(meeting_types): State<MeetingTypes>) -> Json<Vec<MeetingType>> {
+async fn list_meeting_types(State(calendar): State<Calendar>) -> Json<Vec<MeetingType>> {
     Json(
-        meeting_types
+        calendar
             .read()
             .expect("meeting types lock should not be poisoned")
+            .meeting_types
             .clone(),
     )
 }
 
 async fn create_meeting_type(
-    State(meeting_types): State<MeetingTypes>,
+    State(calendar): State<Calendar>,
     Json(request): Json<CreateMeetingType>,
 ) -> Result<(axum::http::StatusCode, Json<MeetingType>), (axum::http::StatusCode, Json<ApiError>)> {
     if request.name.trim().is_empty()
@@ -97,30 +132,35 @@ async fn create_meeting_type(
         description: request.description,
         duration_minutes: request.duration_minutes,
     };
-    meeting_types
+    calendar
         .write()
         .expect("meeting types lock should not be poisoned")
+        .meeting_types
         .push(meeting_type.clone());
 
     Ok((axum::http::StatusCode::CREATED, Json(meeting_type)))
 }
 
 async fn meeting_type_availability(
-    State(meeting_types): State<MeetingTypes>,
+    State(calendar): State<Calendar>,
     Path(meeting_type_id): Path<String>,
 ) -> Result<Json<AvailabilityResponse>, (axum::http::StatusCode, Json<ApiError>)> {
-    let meeting_type = meeting_types
+    let calendar_data = calendar
         .read()
-        .expect("meeting types lock should not be poisoned")
+        .expect("calendar lock should not be poisoned");
+    let meeting_type = calendar_data
+        .meeting_types
         .iter()
         .find(|meeting_type| meeting_type.id == meeting_type_id)
-        .cloned()
-        .ok_or((
-            axum::http::StatusCode::NOT_FOUND,
-            Json(ApiError {
-                message: "Meeting type not found.",
-            }),
-        ))?;
+        .cloned();
+    let meeting_type = meeting_type.ok_or((
+        axum::http::StatusCode::NOT_FOUND,
+        Json(ApiError {
+            message: "Meeting type not found.",
+        }),
+    ))?;
+    let bookings = calendar_data.bookings.clone();
+    drop(calendar_data);
 
     let today = Utc::now().with_timezone(&Moscow).date_naive();
     let days = (1..=14)
@@ -128,19 +168,37 @@ async fn meeting_type_availability(
             let date = today
                 .checked_add_days(Days::new(offset))
                 .expect("availability window dates should be valid");
+            let date_string = date.format("%Y-%m-%d").to_string();
             let available_times =
                 if matches!(date.weekday(), chrono::Weekday::Sat | chrono::Weekday::Sun) {
                     Vec::new()
                 } else {
-                    (9 * 60..18 * 60)
+                    (9_u32 * 60..18_u32 * 60)
                         .step_by(30)
-                        .filter(|start| *start + meeting_type.duration_minutes <= 18 * 60)
+                        .filter(|start| {
+                            start
+                                .checked_add(meeting_type.duration_minutes)
+                                .is_some_and(|end| end <= 18 * 60)
+                        })
+                        .filter(|start| {
+                            let start = *start;
+                            let end = start + meeting_type.duration_minutes;
+                            !bookings.iter().any(|booking| {
+                                booking.date == date_string
+                                    && intervals_overlap(
+                                        start,
+                                        end,
+                                        booking.start_minutes,
+                                        booking.end_minutes,
+                                    )
+                            })
+                        })
                         .map(|start| format!("{:02}:{:02}", start / 60, start % 60))
                         .collect()
                 };
 
             AvailabilityDay {
-                date: date.format("%Y-%m-%d").to_string(),
+                date: date_string,
                 available_times,
             }
         })
@@ -151,6 +209,146 @@ async fn meeting_type_availability(
         timezone: "Europe/Moscow",
         days,
     }))
+}
+
+fn intervals_overlap(first_start: u32, first_end: u32, second_start: u32, second_end: u32) -> bool {
+    first_start < second_end && first_end > second_start
+}
+
+async fn create_booking(
+    State(calendar): State<Calendar>,
+    Json(request): Json<CreateBooking>,
+) -> Result<(axum::http::StatusCode, Json<Booking>), (axum::http::StatusCode, Json<ApiError>)> {
+    use axum::http::StatusCode;
+
+    if request.guest_name.trim().is_empty()
+        || request.guest_email.trim().is_empty()
+        || !request.guest_email.contains('@')
+    {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ApiError {
+                message: "A guest name and valid email are required.",
+            }),
+        ));
+    }
+
+    let date = NaiveDate::parse_from_str(&request.date, "%Y-%m-%d").map_err(|_| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ApiError {
+                message: "The selected date and time are not available.",
+            }),
+        )
+    })?;
+    let (hour, minute) = request.start_time.split_once(':').ok_or((
+        StatusCode::BAD_REQUEST,
+        Json(ApiError {
+            message: "The selected date and time are not available.",
+        }),
+    ))?;
+    let hour = hour.parse::<u32>().map_err(|_| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ApiError {
+                message: "The selected date and time are not available.",
+            }),
+        )
+    })?;
+    let minute = minute.parse::<u32>().map_err(|_| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ApiError {
+                message: "The selected date and time are not available.",
+            }),
+        )
+    })?;
+    if hour >= 24 || minute >= 60 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ApiError {
+                message: "The selected date and time are not available.",
+            }),
+        ));
+    }
+    let start_minutes = hour * 60 + minute;
+
+    // Keep occupancy validation and insertion inside one write lock so that two
+    // overlapping requests cannot both observe the slot as free.
+    let mut calendar_data = calendar
+        .write()
+        .expect("calendar lock should not be poisoned");
+    let meeting_type = calendar_data
+        .meeting_types
+        .iter()
+        .find(|meeting_type| meeting_type.id == request.meeting_type_id)
+        .cloned()
+        .ok_or((
+            StatusCode::NOT_FOUND,
+            Json(ApiError {
+                message: "Meeting type not found.",
+            }),
+        ))?;
+    let today = Utc::now().with_timezone(&Moscow).date_naive();
+    let final_date = today
+        .checked_add_days(Days::new(14))
+        .expect("availability window dates should be valid");
+    let Some(end_minutes) = start_minutes.checked_add(meeting_type.duration_minutes) else {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ApiError {
+                message: "The selected date and time are not available.",
+            }),
+        ));
+    };
+    if date <= today
+        || date > final_date
+        || matches!(date.weekday(), chrono::Weekday::Sat | chrono::Weekday::Sun)
+        || !(9 * 60..18 * 60).contains(&start_minutes)
+        || (start_minutes - 9 * 60) % 30 != 0
+        || end_minutes > 18 * 60
+    {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ApiError {
+                message: "The selected date and time are not available.",
+            }),
+        ));
+    }
+    if calendar_data.bookings.iter().any(|booking| {
+        booking.date == request.date
+            && intervals_overlap(
+                start_minutes,
+                end_minutes,
+                booking.start_minutes,
+                booking.end_minutes,
+            )
+    }) {
+        return Err((
+            StatusCode::CONFLICT,
+            Json(ApiError {
+                message: "This time was just booked. Refresh availability and choose another slot.",
+            }),
+        ));
+    }
+
+    let booking = Booking {
+        id: format!(
+            "booking-{}",
+            NEXT_BOOKING_ID.fetch_add(1, Ordering::Relaxed)
+        ),
+        meeting_type_id: request.meeting_type_id,
+        meeting_type_name: meeting_type.name,
+        date: request.date,
+        start_time: format!("{hour:02}:{minute:02}"),
+        end_time: format!("{:02}:{:02}", end_minutes / 60, end_minutes % 60),
+        guest_name: request.guest_name.trim().to_owned(),
+        guest_email: request.guest_email.trim().to_owned(),
+        start_minutes,
+        end_minutes,
+    };
+    calendar_data.bookings.push(booking.clone());
+    Ok((StatusCode::CREATED, Json(booking)))
 }
 
 fn app() -> Router {
@@ -175,7 +373,8 @@ fn app() -> Router {
             "/api/meeting-types/{meeting_type_id}/availability",
             get(meeting_type_availability),
         )
-        .with_state(Arc::new(RwLock::new(Vec::new())))
+        .route("/api/bookings", post(create_booking))
+        .with_state(Arc::new(RwLock::new(CalendarData::default())))
         .layer(cors)
 }
 
@@ -200,11 +399,91 @@ mod tests {
     use axum::{
         body::Body,
         http::{header, Request, StatusCode},
+        response::Response,
+        Router,
     };
     use chrono::{Datelike, Days, NaiveDate, Utc};
     use chrono_tz::Europe::Moscow;
     use http_body_util::BodyExt;
     use tower::ServiceExt;
+
+    async fn create_type(router: &Router, name: &str, duration_minutes: u32) -> String {
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/meeting-types")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "name": name,
+                            "description": "A test meeting",
+                            "durationMinutes": duration_minutes
+                        })
+                        .to_string(),
+                    ))
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request");
+        let body = response
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let meeting_type: serde_json::Value =
+            serde_json::from_slice(&body).expect("meeting type should be JSON");
+        meeting_type["id"]
+            .as_str()
+            .expect("meeting type should have an ID")
+            .to_owned()
+    }
+
+    fn next_weekday() -> String {
+        (1..=7)
+            .map(|offset| {
+                Utc::now()
+                    .with_timezone(&Moscow)
+                    .date_naive()
+                    .checked_add_days(Days::new(offset))
+                    .expect("date should be valid")
+            })
+            .find(|date| !matches!(date.weekday(), chrono::Weekday::Sat | chrono::Weekday::Sun))
+            .expect("a weekday should occur within seven days")
+            .format("%Y-%m-%d")
+            .to_string()
+    }
+
+    async fn book(
+        router: &Router,
+        meeting_type_id: &str,
+        date: &str,
+        start_time: &str,
+    ) -> Response {
+        router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/bookings")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "meetingTypeId": meeting_type_id,
+                            "date": date,
+                            "startTime": start_time,
+                            "guestName": "Ada Lovelace",
+                            "guestEmail": "ada@example.test"
+                        })
+                        .to_string(),
+                    ))
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request")
+    }
 
     #[tokio::test]
     async fn health_endpoint_matches_openapi_contract() {
@@ -230,6 +509,186 @@ mod tests {
             serde_json::from_slice(&body).expect("response should be valid JSON");
 
         assert_eq!(payload, serde_json::json!({ "status": "ok" }));
+    }
+
+    #[tokio::test]
+    async fn guest_can_book_a_free_slot_and_it_disappears_from_availability() {
+        let router = app();
+        let meeting_type_id = create_type(&router, "Introduction", 30).await;
+        let date = next_weekday();
+
+        let response = book(&router, &meeting_type_id, &date, "09:00").await;
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let body = response
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let booking: serde_json::Value =
+            serde_json::from_slice(&body).expect("booking response should be JSON");
+        assert_eq!(booking["meetingTypeId"], meeting_type_id);
+        assert_eq!(booking["date"], date);
+        assert_eq!(booking["startTime"], "09:00");
+        assert_eq!(booking["endTime"], "09:30");
+        assert_eq!(booking["guestName"], "Ada Lovelace");
+        assert_eq!(booking["guestEmail"], "ada@example.test");
+
+        let availability = router
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/api/meeting-types/{meeting_type_id}/availability"))
+                    .body(Body::empty())
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request");
+        let body = availability
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let availability: serde_json::Value =
+            serde_json::from_slice(&body).expect("availability should be JSON");
+        let day = availability["days"]
+            .as_array()
+            .expect("availability should contain days")
+            .iter()
+            .find(|day| day["date"] == date)
+            .expect("requested weekday should be in the availability window");
+        assert!(!day["availableTimes"]
+            .as_array()
+            .expect("available times should be an array")
+            .iter()
+            .any(|time| time == "09:00"));
+    }
+
+    #[tokio::test]
+    async fn overlapping_bookings_with_different_durations_conflict() {
+        let router = app();
+        let long_meeting = create_type(&router, "Long meeting", 60).await;
+        let short_meeting = create_type(&router, "Short meeting", 30).await;
+        let date = next_weekday();
+
+        assert_eq!(
+            book(&router, &long_meeting, &date, "09:00").await.status(),
+            StatusCode::CREATED
+        );
+        let conflict = book(&router, &short_meeting, &date, "09:30").await;
+        assert_eq!(conflict.status(), StatusCode::CONFLICT);
+        let body = conflict
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let error: serde_json::Value =
+            serde_json::from_slice(&body).expect("conflict should be JSON");
+        assert_eq!(
+            error["message"],
+            "This time was just booked. Refresh availability and choose another slot."
+        );
+    }
+
+    #[tokio::test]
+    async fn meetings_from_different_types_cannot_overlap() {
+        let router = app();
+        let first_type = create_type(&router, "First type", 30).await;
+        let second_type = create_type(&router, "Second type", 30).await;
+        let date = next_weekday();
+
+        assert_eq!(
+            book(&router, &first_type, &date, "10:00").await.status(),
+            StatusCode::CREATED
+        );
+        assert_eq!(
+            book(&router, &second_type, &date, "10:00").await.status(),
+            StatusCode::CONFLICT
+        );
+    }
+
+    #[tokio::test]
+    async fn adjacent_meetings_are_allowed() {
+        let router = app();
+        let meeting_type_id = create_type(&router, "Half-hour meeting", 30).await;
+        let date = next_weekday();
+
+        assert_eq!(
+            book(&router, &meeting_type_id, &date, "10:00")
+                .await
+                .status(),
+            StatusCode::CREATED
+        );
+        assert_eq!(
+            book(&router, &meeting_type_id, &date, "10:30")
+                .await
+                .status(),
+            StatusCode::CREATED
+        );
+    }
+
+    #[tokio::test]
+    async fn concurrent_overlapping_requests_create_exactly_one_booking() {
+        let router = app();
+        let meeting_type_id = create_type(&router, "Thirty minutes", 30).await;
+        let date = next_weekday();
+        let first = book(&router, &meeting_type_id, &date, "11:00");
+        let second = book(&router, &meeting_type_id, &date, "11:00");
+
+        let (first, second) = tokio::join!(first, second);
+        let statuses = [first.status(), second.status()];
+        assert_eq!(
+            statuses
+                .iter()
+                .filter(|status| **status == StatusCode::CREATED)
+                .count(),
+            1
+        );
+        assert_eq!(
+            statuses
+                .iter()
+                .filter(|status| **status == StatusCode::CONFLICT)
+                .count(),
+            1
+        );
+    }
+
+    #[tokio::test]
+    async fn booking_requires_a_non_empty_guest_name_and_email_address() {
+        let response = app()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/bookings")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "meetingTypeId": "meeting-type-1",
+                            "date": next_weekday(),
+                            "startTime": "09:00",
+                            "guestName": "  ",
+                            "guestEmail": "not-an-email"
+                        })
+                        .to_string(),
+                    ))
+                    .expect("request should be valid"),
+            )
+            .await
+            .expect("router should handle the request");
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = response
+            .into_body()
+            .collect()
+            .await
+            .expect("response body should be readable")
+            .to_bytes();
+        let error: serde_json::Value =
+            serde_json::from_slice(&body).expect("error response should be JSON");
+        assert_eq!(
+            error["message"],
+            "A guest name and valid email are required."
+        );
     }
 
     #[tokio::test]

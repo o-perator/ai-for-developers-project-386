@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { meetingTypesApi } from '$lib/api/client';
-  import type { AvailabilityResponse, MeetingType } from '$lib/api/generated/src';
+  import { bookingsApi, meetingTypesApi } from '$lib/api/client';
+  import { ResponseError, type AvailabilityResponse, type MeetingType } from '$lib/api/generated/src';
   import { Button } from '$lib/components/ui/button';
   import {
     Card,
@@ -19,6 +19,11 @@
   let selectedMeetingTypeId = $state('');
   let selectedDate = $state('');
   let selectedTime = $state('');
+  let guestName = $state('');
+  let guestEmail = $state('');
+  let isSubmittingBooking = $state(false);
+  let bookingError = $state('');
+  let bookingConfirmed = $state(false);
 
   const selectedDay = $derived(
     availability?.days.find((day) => dateKey(day.date) === selectedDate),
@@ -45,6 +50,8 @@
     selectedMeetingTypeId = meetingType.id;
     selectedDate = '';
     selectedTime = '';
+    bookingError = '';
+    bookingConfirmed = false;
     availability = null;
     availabilityError = '';
     isLoadingAvailability = true;
@@ -64,6 +71,47 @@
       if (selectedMeetingTypeId === meetingType.id) {
         isLoadingAvailability = false;
       }
+    }
+  }
+
+  async function submitBooking(event: SubmitEvent) {
+    event.preventDefault();
+    if (!selectedMeetingTypeId || !selectedDate || !selectedTime) return;
+
+    bookingError = '';
+    isSubmittingBooking = true;
+    try {
+      await bookingsApi.bookingsCreate({
+        createBookingRequest: {
+          meetingTypeId: selectedMeetingTypeId,
+          date: new Date(`${selectedDate}T00:00:00.000Z`),
+          startTime: selectedTime,
+          guestName,
+          guestEmail,
+        },
+      });
+      bookingConfirmed = true;
+    } catch (error) {
+      if (error instanceof ResponseError && error.response.status === 409) {
+        bookingError = 'Это время только что заняли. Доступность обновлена — выберите другой слот.';
+        await refreshAvailability();
+        selectedTime = '';
+      } else {
+        bookingError = 'Не удалось создать встречу. Проверьте данные и попробуйте ещё раз.';
+      }
+    } finally {
+      isSubmittingBooking = false;
+    }
+  }
+
+  async function refreshAvailability() {
+    try {
+      availability = await meetingTypesApi.meetingTypesAvailability({
+        meetingTypeId: selectedMeetingTypeId,
+      });
+      availabilityError = '';
+    } catch {
+      availabilityError = 'Не удалось обновить доступное время. Попробуйте ещё раз.';
     }
   }
 
@@ -153,6 +201,8 @@
               onclick={() => {
                 selectedDate = dateKey(day.date);
                 selectedTime = '';
+                bookingError = '';
+                bookingConfirmed = false;
               }}
             >
               {formatDate(dateKey(day.date))}
@@ -166,7 +216,11 @@
               <Button
                 variant={selectedTime === time ? 'default' : 'outline'}
                 aria-pressed={selectedTime === time}
-                onclick={() => (selectedTime = time)}
+                onclick={() => {
+                  selectedTime = time;
+                  bookingError = '';
+                  bookingConfirmed = false;
+                }}
               >
                 {time}
               </Button>
@@ -179,6 +233,40 @@
             Выбрано: {formatDate(selectedDate)} в {selectedTime} ({availability.timezone}).
           </p>
         {/if}
+
+        {#if bookingConfirmed}
+          <Card class="booking-confirmation">
+            <CardHeader>
+              <CardTitle>Встреча подтверждена</CardTitle>
+              <CardDescription>
+                Вы записаны на {formatDate(selectedDate)} в {selectedTime} ({availability.timezone}).
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        {:else if selectedDate && selectedTime}
+          <form class="booking-form" onsubmit={submitBooking}>
+            <label>
+              Ваше имя
+              <input bind:value={guestName} name="guestName" autocomplete="name" required />
+            </label>
+            <label>
+              Email
+              <input
+                bind:value={guestEmail}
+                name="guestEmail"
+                type="email"
+                autocomplete="email"
+                required
+              />
+            </label>
+            <Button type="submit" disabled={isSubmittingBooking}>
+              {isSubmittingBooking ? 'Бронируем…' : 'Подтвердить встречу'}
+            </Button>
+          </form>
+        {/if}
+      {/if}
+      {#if bookingError}
+        <p class="form-error" role="alert">{bookingError}</p>
       {/if}
     </section>
   {/if}

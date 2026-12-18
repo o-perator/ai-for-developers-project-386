@@ -4,12 +4,16 @@ README.md
 docs/ApiError.md
 docs/AvailabilityDay.md
 docs/AvailabilityResponse.md
+docs/Booking.md
+docs/BookingsApi.md
+docs/CreateBookingRequest.md
 docs/CreateMeetingTypeRequest.md
 docs/DefaultApi.md
 docs/HealthResponse.md
 docs/MeetingType.md
 docs/MeetingTypesApi.md
 package.json
+src/apis/BookingsApi.ts
 src/apis/DefaultApi.ts
 src/apis/MeetingTypesApi.ts
 src/apis/index.ts
@@ -17,6 +21,8 @@ src/index.ts
 src/models/ApiError.ts
 src/models/AvailabilityDay.ts
 src/models/AvailabilityResponse.ts
+src/models/Booking.ts
+src/models/CreateBookingRequest.ts
 src/models/CreateMeetingTypeRequest.ts
 src/models/HealthResponse.ts
 src/models/MeetingType.ts

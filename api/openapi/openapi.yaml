@@ -4,7 +4,46 @@ info:
   version: 0.0.0
 tags:
   - name: Meeting types
+  - name: Bookings
 paths:
+  /api/bookings:
+    post:
+      operationId: Bookings_create
+      summary: Books a free slot for a guest
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - Bookings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
   /api/health:
     get:
       operationId: health
@@ -122,6 +161,55 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AvailabilityDay'
+    Booking:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - meetingTypeName
+        - date
+        - startTime
+        - endTime
+        - guestName
+        - guestEmail
+      properties:
+        id:
+          type: string
+        meetingTypeId:
+          type: string
+        meetingTypeName:
+          type: string
+        date:
+          type: string
+          format: date
+        startTime:
+          type: string
+        endTime:
+          type: string
+        guestName:
+          type: string
+        guestEmail:
+          type: string
+    CreateBookingRequest:
+      type: object
+      required:
+        - meetingTypeId
+        - date
+        - startTime
+        - guestName
+        - guestEmail
+      properties:
+        meetingTypeId:
+          type: string
+        date:
+          type: string
+          format: date
+        startTime:
+          type: string
+        guestName:
+          type: string
+        guestEmail:
+          type: string
     CreateMeetingTypeRequest:
       type: object
       required:

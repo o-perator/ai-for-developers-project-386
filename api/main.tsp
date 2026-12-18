@@ -30,6 +30,16 @@ interface MeetingTypes {
   availability(@path meetingTypeId: string): AvailabilityResponse | NotFoundResponse;
 }
 
+@route("/api/bookings")
+@tag("Bookings")
+interface Bookings {
+  @post
+  @summary("Books a free slot for a guest")
+  create(
+    @body request: CreateBookingRequest,
+  ): CreateBookingResponse | BadRequestResponse | NotFoundResponse | ConflictResponse;
+}
+
 model HealthResponse {
   status: "ok";
 }
@@ -76,4 +86,33 @@ model NotFoundResponse {
 
 model ApiError {
   message: string;
+}
+
+model CreateBookingRequest {
+  meetingTypeId: string;
+  date: plainDate;
+  startTime: string;
+  guestName: string;
+  guestEmail: string;
+}
+
+model Booking {
+  id: string;
+  meetingTypeId: string;
+  meetingTypeName: string;
+  date: plainDate;
+  startTime: string;
+  endTime: string;
+  guestName: string;
+  guestEmail: string;
+}
+
+model CreateBookingResponse {
+  @statusCode statusCode: 201;
+  @body body: Booking;
+}
+
+model ConflictResponse {
+  @statusCode statusCode: 409;
+  @body body: ApiError;
 }
