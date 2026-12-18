@@ -46,11 +46,16 @@ All URIs are relative to *http://localhost:3000*
 | Class | Method | HTTP request | Description
 | ----- | ------ | ------------ | -------------
 *DefaultApi* | [**health**](docs/DefaultApi.md#health) | **GET** /api/health | Checks API availability
+*MeetingTypesApi* | [**meetingTypesCreate**](docs/MeetingTypesApi.md#meetingtypescreate) | **POST** /api/meeting-types | Creates a meeting type
+*MeetingTypesApi* | [**meetingTypesList**](docs/MeetingTypesApi.md#meetingtypeslist) | **GET** /api/meeting-types | Lists meeting types available to guests
 
 
 ### Models
 
+- [ApiError](docs/ApiError.md)
+- [CreateMeetingTypeRequest](docs/CreateMeetingTypeRequest.md)
 - [HealthResponse](docs/HealthResponse.md)
+- [MeetingType](docs/MeetingType.md)
 
 ### Authorization
 
