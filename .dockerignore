@@ -1,6 +1,11 @@
 .git
+.github
 .idea
 **/node_modules
 **/target
-frontend/dist
+**/dist
 api/tsp-output
+**/test-results
+**/playwright-report
+**/.env
+**/.env.*

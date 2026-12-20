@@ -1,6 +1,7 @@
 use axum::{
     extract::{Path, State},
-    http::{header, HeaderValue, Method},
+    http::{header, HeaderValue, Method, StatusCode, Uri},
+    response::{Html, IntoResponse},
     routing::{delete, get},
     Json, Router,
 };
@@ -11,7 +12,7 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
     Arc, RwLock,
 };
-use tower_http::cors::CorsLayer;
+use tower_http::{cors::CorsLayer, services::ServeDir};
 
 static NEXT_MEETING_TYPE_ID: AtomicU64 = AtomicU64::new(1);
 static NEXT_BOOKING_ID: AtomicU64 = AtomicU64::new(1);
@@ -95,6 +96,18 @@ type Calendar = Arc<RwLock<CalendarData>>;
 
 async fn health() -> Json<HealthResponse> {
     Json(HealthResponse { status: "ok" })
+}
+
+async fn spa_fallback(uri: Uri) -> impl IntoResponse {
+    if uri.path().starts_with("/api/") {
+        return (StatusCode::NOT_FOUND, "Not Found").into_response();
+    }
+
+    let frontend_dir = std::env::var("FRONTEND_DIR").unwrap_or_else(|_| "frontend/dist".to_owned());
+    match tokio::fs::read_to_string(format!("{frontend_dir}/index.html")).await {
+        Ok(index) => Html(index).into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn list_meeting_types(State(calendar): State<Calendar>) -> Json<Vec<MeetingType>> {
@@ -401,6 +414,7 @@ async fn list_upcoming_bookings(State(calendar): State<Calendar>) -> Json<Vec<Bo
 fn app() -> Router {
     let frontend_origin =
         std::env::var("FRONTEND_ORIGIN").unwrap_or_else(|_| "http://localhost:5173".to_owned());
+    let frontend_dir = std::env::var("FRONTEND_DIR").unwrap_or_else(|_| "frontend/dist".to_owned());
     let allowed_origin = frontend_origin
         .parse::<HeaderValue>()
         .expect("FRONTEND_ORIGIN must be a valid HTTP origin");
@@ -428,8 +442,18 @@ fn app() -> Router {
             "/api/bookings",
             get(list_upcoming_bookings).post(create_booking),
         )
+        .nest_service("/assets", ServeDir::new(format!("{frontend_dir}/assets")))
+        .route_service(
+            "/calendar.svg",
+            tower_http::services::ServeFile::new(format!("{frontend_dir}/calendar.svg")),
+        )
+        .route_service(
+            "/favicon.svg",
+            tower_http::services::ServeFile::new(format!("{frontend_dir}/favicon.svg")),
+        )
         .with_state(Arc::new(RwLock::new(CalendarData::default())))
         .layer(cors)
+        .fallback(spa_fallback)
 }
 
 #[tokio::main]

@@ -6,3 +6,6 @@ api/tsp-output/
 .idea
 frontend/test-results/
 frontend/playwright-report/
+.env
+.env.*
+!.env.example

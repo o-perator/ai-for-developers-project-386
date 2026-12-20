@@ -7,9 +7,7 @@ import {
 
 const configuredBasePath: unknown = import.meta.env.VITE_API_URL;
 const basePath =
-  typeof configuredBasePath === 'string' && configuredBasePath.length > 0
-    ? configuredBasePath
-    : 'http://localhost:3000';
+  typeof configuredBasePath === 'string' ? configuredBasePath : 'http://localhost:3000';
 
 const configuration = new Configuration({ basePath });
 
