@@ -26,12 +26,20 @@
   let bookingError = $state('');
   let bookingConfirmed = $state(false);
 
+  const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   const selectedDay = $derived(
     availability?.days.find((day) => dateKey(day.date) === selectedDate),
   );
   const hasAvailableTimes = $derived(
     availability?.days.some((day) => day.availableTimes.length > 0) ?? false,
   );
+  const calendarCells = $derived.by(() => {
+    if (!availability?.days.length) return [];
+
+    const firstWeekday = availability.days[0].date.getUTCDay();
+    const leadingEmptyDays = (firstWeekday + 6) % 7;
+    return [...Array.from({ length: leadingEmptyDays }, () => null), ...availability.days];
+  });
 
   onMount(() => {
     void loadMeetingTypes();
@@ -189,78 +197,120 @@
           Время указано по часовому поясу владельца — {availability.timezone}.
         </p>
 
-        <div class="availability-dates" aria-label="Доступные даты">
-          {#each availability.days as day (day.date)}
-            <Button
-              variant={selectedDate === dateKey(day.date) ? 'default' : 'outline'}
-              disabled={day.availableTimes.length === 0}
-              aria-pressed={selectedDate === dateKey(day.date)}
-              aria-label={`${formatDate(dateKey(day.date))}, доступно ${day.availableTimes.length} слотов`}
-              onclick={() => {
-                selectedDate = dateKey(day.date);
-                selectedTime = '';
-                bookingError = '';
-                bookingConfirmed = false;
-              }}
-            >
-              {formatDate(dateKey(day.date))}
-            </Button>
-          {/each}
+        <div class="availability-picker">
+          <section class="calendar-card" aria-label="Календарь доступности">
+            <div class="calendar-card-header">
+              <div>
+                <h3>Доступные даты</h3>
+                <p>
+                  {formatDate(dateKey(availability.days[0].date))} —
+                  {formatDate(dateKey(availability.days[availability.days.length - 1].date))}
+                </p>
+              </div>
+              <span class="calendar-timezone">14 дней · МСК</span>
+            </div>
+
+            <div class="calendar-weekdays" aria-hidden="true">
+              {#each weekdays as weekday (weekday)}
+                <span>{weekday}</span>
+              {/each}
+            </div>
+
+            <div class="calendar-grid" role="group" aria-label="Календарь доступности">
+              {#each calendarCells as day, index (day?.date ?? index)}
+                {#if day}
+                  <Button
+                    class="calendar-day"
+                    variant={selectedDate === dateKey(day.date) ? 'default' : 'outline'}
+                    disabled={day.availableTimes.length === 0}
+                    aria-pressed={selectedDate === dateKey(day.date)}
+                    aria-label={`${formatDate(dateKey(day.date))}, доступно ${day.availableTimes.length} слотов`}
+                    onclick={() => {
+                      selectedDate = dateKey(day.date);
+                      selectedTime = '';
+                      bookingError = '';
+                      bookingConfirmed = false;
+                    }}
+                  >
+                    <span class="calendar-day-number">{day.date.getUTCDate()}</span>
+                    <span class="calendar-day-slots" aria-hidden="true">
+                      {day.availableTimes.length > 0 ? day.availableTimes.length : '—'}
+                    </span>
+                  </Button>
+                {:else}
+                  <span class="calendar-day-spacer" aria-hidden="true"></span>
+                {/if}
+              {/each}
+            </div>
+          </section>
+
+          <section class="availability-time-card" aria-label="Выбор времени">
+            {#if selectedDay}
+              <h3>{formatDate(selectedDate)}</h3>
+              <p>Выберите свободное время</p>
+              {#if selectedDay.availableTimes.length > 0}
+                <div class="availability-times" aria-label="Доступное время">
+                  {#each selectedDay.availableTimes as time (time)}
+                    <Button
+                      variant={selectedTime === time ? 'default' : 'outline'}
+                      aria-pressed={selectedTime === time}
+                      onclick={() => {
+                        selectedTime = time;
+                        bookingError = '';
+                        bookingConfirmed = false;
+                      }}
+                    >
+                      {time}
+                    </Button>
+                  {/each}
+                </div>
+              {:else}
+                <p class="empty-state">На эту дату свободного времени нет.</p>
+              {/if}
+            {:else}
+              <h3>Выберите дату</h3>
+              <p>Свободное время появится здесь после выбора дня в календаре.</p>
+            {/if}
+          </section>
         </div>
 
-        {#if selectedDay}
-          <div class="availability-times" aria-label="Доступное время">
-            {#each selectedDay.availableTimes as time (time)}
-              <Button
-                variant={selectedTime === time ? 'default' : 'outline'}
-                aria-pressed={selectedTime === time}
-                onclick={() => {
-                  selectedTime = time;
-                  bookingError = '';
-                  bookingConfirmed = false;
-                }}
-              >
-                {time}
-              </Button>
-            {/each}
-          </div>
-        {/if}
-
         {#if selectedDate && selectedTime}
-          <p class="availability-selection" role="status">
-            Выбрано: {formatDate(selectedDate)} в {selectedTime} ({availability.timezone}).
-          </p>
-        {/if}
+          <section class="booking-details" aria-label="Данные для бронирования">
+            <p class="availability-selection" role="status">
+              Выбрано: {formatDate(selectedDate)} в {selectedTime} ({availability.timezone}).
+            </p>
 
-        {#if bookingConfirmed}
-          <Card class="booking-confirmation">
-            <CardHeader>
-              <CardTitle>Встреча подтверждена</CardTitle>
-              <CardDescription>
-                Вы записаны на {formatDate(selectedDate)} в {selectedTime} ({availability.timezone}).
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        {:else if selectedDate && selectedTime}
-          <form class="booking-form" onsubmit={submitBooking}>
-            <label>
-              Ваше имя
-              <input bind:value={guestName} name="guestName" autocomplete="name" required />
-            </label>
-            <label>
-              Email
-              <input
-                bind:value={guestEmail}
-                name="guestEmail"
-                type="email"
-                autocomplete="email"
-                required
-              />
-            </label>
-            <Button type="submit" disabled={isSubmittingBooking}>
-              {isSubmittingBooking ? 'Бронируем…' : 'Подтвердить встречу'}
-            </Button>
-          </form>
+            {#if bookingConfirmed}
+              <Card class="booking-confirmation">
+                <CardHeader>
+                  <CardTitle>Встреча подтверждена</CardTitle>
+                  <CardDescription>
+                    Вы записаны на {formatDate(selectedDate)} в {selectedTime} ({availability.timezone}).
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            {:else}
+              <form class="booking-form" onsubmit={submitBooking}>
+                <label>
+                  Ваше имя
+                  <input bind:value={guestName} name="guestName" autocomplete="name" required />
+                </label>
+                <label>
+                  Email
+                  <input
+                    bind:value={guestEmail}
+                    name="guestEmail"
+                    type="email"
+                    autocomplete="email"
+                    required
+                  />
+                </label>
+                <Button type="submit" disabled={isSubmittingBooking}>
+                  {isSubmittingBooking ? 'Бронируем…' : 'Подтвердить встречу'}
+                </Button>
+              </form>
+            {/if}
+          </section>
         {/if}
       {/if}
       {#if bookingError}

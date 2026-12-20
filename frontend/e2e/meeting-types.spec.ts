@@ -27,6 +27,13 @@ test('owner creates a meeting type and a guest can view it in the catalog', asyn
 
   await page.getByRole('button', { name: 'Выбрать время для Знакомство' }).click();
   await expect(page.getByRole('heading', { name: 'Выберите дату и время' })).toBeVisible();
+  const calendar = page.getByRole('region', { name: 'Календарь доступности' });
+  await expect(calendar).toBeVisible();
+  await expect(calendar.getByText('Пн', { exact: true })).toBeVisible();
+  await expect(calendar.getByText('Вс', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Выбор времени' })).toContainText(
+    'Выберите дату',
+  );
 
   const firstAvailableDate = page
     .getByRole('button', { name: /доступно [1-9]\d* слотов/ })

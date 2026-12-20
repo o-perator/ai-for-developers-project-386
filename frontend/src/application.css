@@ -332,20 +332,161 @@ h1 {
   font-size: 13px;
 }
 
-.availability-dates,
-.availability-times {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.availability-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+  align-items: start;
+  gap: 16px;
 }
 
-.availability-dates button {
-  text-transform: capitalize;
+.calendar-card,
+.availability-time-card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 20px;
+}
+
+.calendar-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calendar-card-header h3,
+.availability-time-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.calendar-card-header p,
+.availability-time-card > p {
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.calendar-timezone {
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.calendar-weekdays,
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.calendar-weekdays {
+  margin: 20px 0 8px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.calendar-day {
+  min-width: 0;
+}
+
+.calendar-grid .calendar-day {
+  width: 100%;
+  height: auto;
+  min-height: 66px;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 12px;
+  padding: 7px 3px;
+  white-space: normal;
+}
+
+.calendar-day-number {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.calendar-day-slots {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.calendar-day-spacer {
+  min-height: 66px;
+}
+
+.availability-time-card {
+  min-height: 210px;
+}
+
+.availability-time-card > p {
+  margin-bottom: 16px;
+}
+
+.availability-times {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.availability-times button {
+  width: 100%;
 }
 
 .availability-selection {
+  margin: 0;
+  border-left: 3px solid var(--primary);
+  padding: 2px 0 2px 12px;
   color: var(--muted-foreground);
   font-size: 14px;
+}
+
+.booking-details {
+  display: grid;
+  gap: 16px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+
+.booking-form {
+  display: grid;
+  max-width: 540px;
+  gap: 14px;
+}
+
+.booking-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.booking-form input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  padding: 10px 12px;
+  color: var(--foreground);
+  font: inherit;
+}
+
+.booking-form button {
+  justify-self: start;
 }
 
 .availability-empty {
@@ -379,6 +520,23 @@ h1 {
   .content-grid,
   .owner-grid {
     grid-template-columns: 1fr;
+  }
+
+  .availability-picker {
+    grid-template-columns: 1fr;
+  }
+
+  .calendar-card,
+  .availability-time-card {
+    padding: 16px;
+  }
+
+  .calendar-grid .calendar-day {
+    min-height: 58px;
+  }
+
+  .calendar-day-spacer {
+    min-height: 58px;
   }
 
   .home-layout {
